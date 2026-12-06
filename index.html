@@ -144,7 +144,7 @@ details.sec>summary::after{transition:transform .55s var(--spring)}
 .toast{transform:translate(-50%,-24px) scale(.88);transition:transform .6s var(--spring),opacity .3s}
 .toast.on{transform:translate(-50%,0) scale(1)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-.vbar{display:flex;gap:8px;align-items:center;margin-top:10px}.vbar button{min-height:38px;width:46px;padding:0;font-size:17px}.vbar input{flex:1}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.vbar button{min-height:38px;width:46px;padding:0;font-size:17px}.vbar input{flex:1}
 </style>
 </head>
 <body>
@@ -157,7 +157,7 @@ details.sec>summary::after{transition:transform .55s var(--spring)}
   <section class="prev">
     <div class="stage" id="stage"><canvas id="cv"></canvas><div class="drop">Lepas foto / video di sini</div></div>
     <div class="note" style="text-align:center;margin-top:8px;font-size:12px">Geser foto utama di pratinjau · cubit / scroll untuk ubah ukuran · ketuk 2x untuk reset</div>
-    <div class="pbar"><label class="btn pri" style="margin:0">Pilih / Ganti Foto atau Video<input type="file" id="file" accept="image/*,video/*" multiple hidden></label><span id="info"></span></div><div class="thumbs" id="thumbs"></div><button class="ghost" id="demoBtn" style="width:100%;margin-top:10px;min-height:38px;font-size:14px">Foto contoh berikutnya ↻</button><div class="vbar" id="vbar" hidden><button class="ghost" id="vplay">⏸</button><input type="range" id="vseek" min="0" max="1000" value="0"><button class="ghost" id="vmute">🔇</button></div>
+    <div class="pbar"><label class="btn pri" style="margin:0">Pilih / Ganti Foto atau Video<input type="file" id="file" accept="image/*,video/*" multiple hidden></label><span id="info"></span></div><div class="thumbs" id="thumbs"></div><button class="ghost" id="demoBtn" style="width:100%;margin-top:10px;min-height:38px;font-size:14px">Foto contoh berikutnya ↻</button><div class="vbar" id="vbar" hidden><button class="ghost" id="vplay">⏸</button><input type="range" id="vseek" min="0" max="1000" value="0"><button class="ghost" id="vmute">🔇</button><div style="flex-basis:100%;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)"><span>Volume</span><input type="range" id="vvol" min="0" max="200" value="100"><span id="vvolv" style="width:44px;text-align:right">100%</span></div><div class="note" style="flex-basis:100%;font-size:12px;margin-top:-4px">Volume ikut ke video yang disimpan · tombol 🔇 hanya membisukan pratinjau · atur 0% untuk video tanpa suara</div></div>
   </section>
   <section class="panel">
     <div class="presets" id="presets"></div>
@@ -721,12 +721,20 @@ $('#impf').onchange=async e=>{try{applyObj(JSON.parse(await e.target.files[0].te
 $('#copy').onclick=async()=>{try{const b=await makeBlob('png');await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('Disalin ke clipboard')}catch(x){toast('Browser tidak mendukung salin gambar')}};
 // ---------- video ----------
 let recording=false,recStop=false,_lt=-1;
+const vMute=v=>v._mute!==false,vVol=v=>v._vol==null?1:v._vol;
+function aud(v){if(v._a)return v._a;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+ try{const ac=new AC(),src=ac.createMediaElementSource(v),gm=ac.createGain(),gr=ac.createGain(),dst=ac.createMediaStreamDestination();
+  src.connect(gm);gm.connect(ac.destination);src.connect(gr);gr.connect(dst);return v._a={ac,gm,gr,dst}}catch(e){return null}}
+function applySnd(v){const a=(vMute(v)&&!v._a)?null:aud(v);
+ if(a){v.muted=false;v.volume=1;a.gm.gain.value=vMute(v)?0:vVol(v);a.gr.gain.value=vVol(v);if(a.ac.state==='suspended')a.ac.resume().catch(()=>{})}
+ else{v.muted=vMute(v);v.volume=Math.min(1,vVol(v))}}
 const cvid=()=>{const o=imgs[cur];return o&&o.video?o.img:null};
 function vUI(){const isV=!!cvid(),vb=$('#vbar'),rv=$('#recv');if(vb)vb.hidden=!isV;if(rv)rv.hidden=!isV;if(isV)syncV()}
-function syncV(){const v=cvid();if(!v)return;$('#vplay').textContent=v.paused?'▶':'⏸';$('#vmute').textContent=v.muted?'🔇':'🔊';
+function syncV(){const v=cvid();if(!v)return;$('#vplay').textContent=v.paused?'▶':'⏸';$('#vmute').textContent=vMute(v)?'🔇':(vVol(v)<=0?'🔈':'🔊');const vv=$('#vvol');if(document.activeElement!==vv)vv.value=Math.round(vVol(v)*100);vv.style.setProperty('--p',vv.value/2+'%');$('#vvolv').textContent=vv.value+'%';
  const sk=$('#vseek');if(v.duration&&document.activeElement!==sk)sk.value=v.currentTime/v.duration*1000;sk.style.setProperty('--p',sk.value/10+'%')}
 $('#vplay').onclick=()=>{const v=cvid();if(!v)return;if(v.paused)v.play();else v.pause();syncV()};
-$('#vmute').onclick=()=>{const v=cvid();if(!v)return;v.muted=!v.muted;syncV()};
+$('#vmute').onclick=()=>{const v=cvid();if(!v)return;v._mute=!vMute(v);applySnd(v);syncV()};
+$('#vvol').oninput=e=>{const v=cvid();if(!v)return;v._vol=e.target.value/100;if(v._vol>0&&vMute(v))v._mute=false;applySnd(v);syncV()};
 $('#vseek').oninput=e=>{const v=cvid();if(!v||!v.duration)return;v.currentTime=e.target.value/1000*v.duration;e.target.style.setProperty('--p',e.target.value/10+'%')};
 function vloop(){const v=img;if(!recording&&v&&v.tagName==='VIDEO'&&!v.paused&&v.readyState>=2&&v.currentTime!==_lt){_lt=v.currentTime;req();syncV()}requestAnimationFrame(vloop)}
 async function recordVideo(){
@@ -739,7 +747,7 @@ async function recordVideo(){
   v.pause();v.currentTime=0;await new Promise(r=>{v.onseeked=()=>{v.onseeked=null;r()};setTimeout(r,800)});
   render(rc,sc);
   const stream=rc.captureStream(30);
-  try{v.muted=false;const vs=v.captureStream?v.captureStream():v.mozCaptureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+  const au=aud(v);if(au){applySnd(v);au.ac.resume().catch(()=>{});au.dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}else{try{v.muted=false;const vs=v.captureStream?v.captureStream():v.mozCaptureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}}
   const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6}),chunks=[];
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   const done=new Promise(r=>rec.onstop=r);
@@ -751,7 +759,7 @@ async function recordVideo(){
   a.href=URL.createObjectURL(blob);a.download=(S.fname||'hasil-video').replace(/[^\w\-. ]/g,'_')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   toast('Video tersimpan ('+ext+')');
  }catch(e){toast('Gagal menyimpan video')}
- finally{recording=false;v.loop=true;v.muted=wasMuted;v.currentTime=0;v.play().catch(()=>{});rb.textContent='Simpan sebagai video';req();syncV()}}
+ finally{recording=false;v.loop=true;applySnd(v);v.currentTime=0;v.play().catch(()=>{});rb.textContent='Simpan sebagai video';req();syncV()}}
 $('#recv').onclick=()=>{if(recording)recStop=true;else recordVideo()};
 drawPre();thumbs();
 refresh();req();requestAnimationFrame(vloop);
