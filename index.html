@@ -291,7 +291,7 @@ const tabOf=c=>c[0].split('/')[0];
 const TI={Gambar:`<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>`,Blur:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg>`,Kartu:`<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><rect x="7" y="9" width="10" height="6" rx="1.5"/></svg>`,Watermark:`<svg viewBox="0 0 24 24"><path d="M12 3.5c3.5 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2.5-6 6-10z"/></svg>`,Teks:`<svg viewBox="0 0 24 24"><path d="M3.5 18L8 6l4.5 12M5.2 14h5.6"/><path d="M15 18v-5.5a2.5 2.5 0 0 1 5 0V18M15 15.5h5"/></svg>`,Ekspor:`<svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1"/></svg>`};
 const tabs=[...new Set(C.map(tabOf))];
 $('#tabs').innerHTML=tabs.map((t,i)=>`<button data-t="${t}" class="${i?'':'on'}"><i>${TI[t]}</i><span>${t}</span></button>`).join('');
-const EXTRA=`<details class="sec" open><summary>Simpan &amp; bagikan</summary><div class="sbody"><div class="btns"><button class="pri" id="dl2">Download</button><button class="ghost" id="dlall" hidden></button></div><div class="btns"><button class="pri" id="recv" hidden>Simpan sebagai video</button></div><div class="btns"><button class="ghost" id="copy">Salin gambar (frame)</button><button class="ghost" id="share" hidden>Bagikan</button></div><div class="note" id="outinfo"></div></div></details><details class="sec"><summary>Gaya saya</summary><div class="sbody"><div class="btns"><button class="ghost" id="savest">Simpan gaya</button><button class="ghost" id="clrmine">Hapus semua</button></div><div class="btns"><button class="ghost" id="expj">Ekspor JSON</button><label class="btn" style="margin:0">Impor JSON<input type="file" id="impf" accept=".json,application/json" hidden></label></div><div class="note">Klik kanan / tekan lama gaya buatanmu di atas untuk menghapus.</div></div></details><div class="note" style="text-align:center">Ctrl+Z undo · Ctrl+Y redo · Ctrl+S download · pengaturan tersimpan otomatis</div>`;
+const EXTRA=`<details class="sec" open><summary>Simpan &amp; bagikan</summary><div class="sbody"><div class="btns"><button class="pri" id="dl2">Download</button><button class="ghost" id="dlall" hidden></button></div><div class="btns"><button class="pri" id="recv" hidden>Simpan sebagai video</button><button class="ghost" id="dlframe" hidden>Simpan frame (foto)</button></div><div class="btns"><button class="ghost" id="copy">Salin gambar (frame)</button><button class="ghost" id="share" hidden>Bagikan</button></div><div class="note" id="outinfo"></div></div></details><details class="sec"><summary>Gaya saya</summary><div class="sbody"><div class="btns"><button class="ghost" id="savest">Simpan gaya</button><button class="ghost" id="clrmine">Hapus semua</button></div><div class="btns"><button class="ghost" id="expj">Ekspor JSON</button><label class="btn" style="margin:0">Impor JSON<input type="file" id="impf" accept=".json,application/json" hidden></label></div><div class="note">Klik kanan / tekan lama gaya buatanmu di atas untuk menghapus.</div></div></details><div class="note" style="text-align:center">Ctrl+Z undo · Ctrl+Y redo · Ctrl+S download · pengaturan tersimpan otomatis</div>`;
 $('#pages').innerHTML=tabs.map((t,i)=>{
  const secs=[...new Set(C.filter(c=>tabOf(c)===t).map(c=>c[0]))].sort((a,b)=>ORD.indexOf(a)-ORD.indexOf(b));
  const body=secs.map(sn=>{const rows=C.filter(c=>c[0]===sn).map(rowHTML).join('');return sn.includes('/')?`<details class="sec"${COLL.includes(sn)?'':' open'}><summary>${sn.split('/')[1]}</summary><div class="sbody">${rows}</div></details>`:rows}).join('');
@@ -681,7 +681,7 @@ const MIME={png:'image/png',jpg:'image/jpeg',webp:'image/webp'};
 function makeBlob(f){f=f||S.expFmt;const c=mk(1,1);render(c,+S.expScale);req();return new Promise(r=>c.toBlob(r,MIME[f],S.expQ/100))}
 const fileName=sfx=>(S.fname||'hasil-foto').replace(/[^\w\-. ]/g,'_')+(sfx||'')+'.'+S.expFmt;
 async function dlOne(n){const b=await makeBlob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-async function doDl(){toast('Memproses…');await dlOne(fileName());toast('Tersimpan: '+fileName())}
+async function doDl(){if(cvid()){if(recording)recStop=true;else recordVideo();return}toast('Memproses…');await dlOne(fileName());toast('Tersimpan: '+fileName())}
 $('#dl').onclick=$('#dl2').onclick=doDl;
 if(navigator.canShare){const sb=$('#share');sb.hidden=false;sb.onclick=async()=>{const b=await makeBlob(),f=new File([b],fileName(),{type:MIME[S.expFmt]});if(navigator.canShare({files:[f]}))try{await navigator.share({files:[f]})}catch(e){}else toast('Perangkat tidak mendukung bagikan file')}}
 // ---------- multi gambar ----------
@@ -729,7 +729,7 @@ function applySnd(v){const a=(vMute(v)&&!v._a)?null:aud(v);
  if(a){v.muted=false;v.volume=1;a.gm.gain.value=vMute(v)?0:vVol(v);a.gr.gain.value=vVol(v);if(a.ac.state==='suspended')a.ac.resume().catch(()=>{})}
  else{v.muted=vMute(v);v.volume=Math.min(1,vVol(v))}}
 const cvid=()=>{const o=imgs[cur];return o&&o.video?o.img:null};
-function vUI(){const isV=!!cvid(),vb=$('#vbar'),rv=$('#recv');if(vb)vb.hidden=!isV;if(rv)rv.hidden=!isV;if(isV)syncV()}
+function vUI(){const isV=!!cvid(),vb=$('#vbar'),rv=$('#recv'),df=$('#dlframe'),d2=$('#dl2');if(vb)vb.hidden=!isV;if(rv)rv.hidden=true;if(df)df.hidden=!isV;if(d2&&!recording)d2.textContent=isV?'Download video':'Download';if(isV)syncV()}
 function syncV(){const v=cvid();if(!v)return;$('#vplay').textContent=v.paused?'▶':'⏸';$('#vmute').textContent=vMute(v)?'🔇':(vVol(v)<=0?'🔈':'🔊');const vv=$('#vvol');if(document.activeElement!==vv)vv.value=Math.round(vVol(v)*100);vv.style.setProperty('--p',vv.value/2+'%');$('#vvolv').textContent=vv.value+'%';
  const sk=$('#vseek');if(v.duration&&document.activeElement!==sk)sk.value=v.currentTime/v.duration*1000;sk.style.setProperty('--p',sk.value/10+'%')}
 $('#vplay').onclick=()=>{const v=cvid();if(!v)return;if(v.paused)v.play();else v.pause();syncV()};
@@ -740,9 +740,9 @@ function vloop(){const v=img;if(!recording&&v&&v.tagName==='VIDEO'&&!v.paused&&v
 async function recordVideo(){
  const o=imgs[cur];if(!o||!o.video||recording)return;
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return toast('Browser ini belum mendukung simpan video');
- const v=o.img,sc=Math.min(+S.expScale,1.5),rb=$('#recv'),wasMuted=v.muted;
+ const v=o.img,sc=Math.min(+S.expScale,1.5),rb=$('#dl2'),rh=$('#dl'),wasMuted=v.muted;
  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
- const rc=mk(1,1);recording=true;recStop=false;rb.textContent='Berhenti & simpan';
+ const rc=mk(1,1);recording=true;recStop=false;rb.textContent='Berhenti & simpan';rh.textContent='Berhenti';
  try{
   v.pause();v.currentTime=0;await new Promise(r=>{v.onseeked=()=>{v.onseeked=null;r()};setTimeout(r,800)});
   render(rc,sc);
@@ -756,11 +756,12 @@ async function recordVideo(){
   await new Promise(res=>{const tick=()=>{if(v.ended||v.currentTime>=dur-.05||recStop){res();return}render(rc,sc);toast('Merekam video… '+Math.round(v.currentTime/dur*100)+'%');requestAnimationFrame(tick)};tick()});
   render(rc,sc);await new Promise(r=>setTimeout(r,200));rec.stop();await done;
   const ext=(rec.mimeType||mime).includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:rec.mimeType||mime||'video/webm'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=(S.fname||'hasil-video').replace(/[^\w\-. ]/g,'_')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  a.href=URL.createObjectURL(blob);a.download=(S.fname&&S.fname!=='hasil-foto'?S.fname:'hasil-video').replace(/[^\w\-. ]/g,'_')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   toast('Video tersimpan ('+ext+')');
  }catch(e){toast('Gagal menyimpan video')}
- finally{recording=false;v.loop=true;applySnd(v);v.currentTime=0;v.play().catch(()=>{});rb.textContent='Simpan sebagai video';req();syncV()}}
+ finally{recording=false;v.loop=true;applySnd(v);v.currentTime=0;v.play().catch(()=>{});rb.textContent='Download video';rh.textContent='Download';req();syncV()}}
 $('#recv').onclick=()=>{if(recording)recStop=true;else recordVideo()};
+$('#dlframe').onclick=async()=>{toast('Memproses…');await dlOne(fileName());toast('Frame tersimpan')};
 drawPre();thumbs();
 refresh();req();requestAnimationFrame(vloop);
 $('#demoBtn').onclick=()=>{stopDemo();demoNext();startDemo()};startDemo();
