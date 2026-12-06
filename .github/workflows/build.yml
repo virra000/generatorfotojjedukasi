@@ -1,4 +1,4 @@
-name: Build APK FotoBlur
+  name: Build APK FotoBlur
 
 on:
   push:
@@ -52,11 +52,13 @@ jobs:
         run: |
           RES=android/app/src/main/res
           [ -f icon.png ] || { echo "icon.png tidak ditemukan di root repo"; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          if command -v magick >/dev/null; then IM=magick; else IM=convert; fi
           mk() { # folder ukuran-legacy ukuran-adaptive
             D=$RES/mipmap-$1; L=$2; A=$3; R=$(( L * 22 / 100 ))
-            convert icon.png -resize ${L}x${L} -alpha set \( +clone -alpha transparent -fill white -draw "roundrectangle 0,0 $((L-1)),$((L-1)) $R,$R" \) -compose DstIn -composite $D/ic_launcher.png
-            convert icon.png -resize ${L}x${L} -alpha set \( +clone -alpha transparent -fill white -draw "circle $((L/2)),$((L/2)) $((L/2)),0" \) -compose DstIn -composite $D/ic_launcher_round.png
-            convert icon.png -resize ${A}x${A} $D/ic_launcher_foreground.png
+            $IM icon.png -resize ${L}x${L} -alpha set \( +clone -alpha transparent -fill white -draw "roundrectangle 0,0 $((L-1)),$((L-1)) $R,$R" \) -compose DstIn -composite $D/ic_launcher.png
+            $IM icon.png -resize ${L}x${L} -alpha set \( +clone -alpha transparent -fill white -draw "circle $((L/2)),$((L/2)) $((L/2)),0" \) -compose DstIn -composite $D/ic_launcher_round.png
+            $IM icon.png -resize ${A}x${A} $D/ic_launcher_foreground.png
           }
           mk mdpi 48 108
           mk hdpi 72 162
